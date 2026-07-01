@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Emre Sayraç</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0a0a0b;--surface:#141416;--ink:#f4f4f5;--muted:#8a8a93;--line:#26262a;
+    --accent:#ffffff;--accent-ink:#0a0a0b;--accent-soft:#26262a;
+    --up:#5fb98a;--down:#e08079;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.45);--radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer}
+  input{font-family:inherit}
+  header{position:sticky;top:0;z-index:20;background:rgba(10,10,11,.8);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
+  .bar{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:19px}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  .brand small{display:block;font-weight:400;font-size:11px;color:var(--muted);letter-spacing:0}
+  .who{font-size:13px;color:var(--muted);cursor:pointer}
+  .who:hover{color:var(--ink)}
+  .who b{color:var(--ink);font-weight:600}
+  .link{background:none;border:none;color:var(--muted);font-size:13px;padding:6px 8px;border-radius:8px}
+  .link:hover{color:var(--ink);background:var(--surface)}
+  main{max-width:1040px;margin:0 auto;padding:24px 20px 120px}
+  #board{display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:start}
+  @media(max-width:860px){#board{grid-template-columns:1fr;gap:16px}}
+  #songs{min-width:0;overflow:visible}
+  #songList{overflow:visible}
+  .songs-head{font-size:16px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+  .song-upload{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px;display:flex;flex-direction:column;gap:9px}
+  .song-upload input[type=text]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit}
+  .song-upload input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .song-file{display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed var(--line);border-radius:10px;padding:10px;font-size:13px;color:var(--muted);cursor:pointer;text-align:center}
+  .song-file:hover{border-color:var(--accent);color:var(--ink)}
+  #songUploadBtn{border:none;background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:10px;padding:10px;font-size:14px;cursor:pointer}
+  #songUploadBtn:disabled{opacity:.5;cursor:not-allowed}
+  .song-err{color:var(--down);font-size:12px;min-height:15px}
+  .song-opts{display:flex;gap:8px}
+  .song-opts .opt{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:8px 6px;cursor:pointer}
+  .song-opts .opt:has(input:checked){border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+  .song-opts .opt input{accent-color:var(--accent);margin:0}
+  .song-card .card-top{padding:10px 14px;padding-bottom:8px}
+  .song-card .card-name h2{white-space:normal;overflow-wrap:break-word}
+  .song-by{color:var(--muted)}
+  .player{display:flex;align-items:center;gap:8px;margin:0 14px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .player audio{display:none}
+  .player .pp{width:30px;height:30px;flex:none;border:none;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;display:flex;align-items:center;justify-content:center;line-height:1}
+  .player .pp:hover{opacity:.9}
+  .player .seek{flex:1;height:5px;background:var(--line);border-radius:3px;cursor:pointer;position:relative;min-width:30px}
+  .player .seek-fill{position:absolute;left:0;top:0;height:100%;width:0;background:var(--accent);border-radius:3px}
+  .player .ptime{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .player .vmute{border:none;background:none;color:var(--muted);font-size:14px;flex:none;padding:0}
+  .player .vmute:hover{color:var(--ink)}
+  .card.leader .player .pp,.card.leader .player .seek-fill{background:#e0b021}
+  .song-wrap{position:relative;margin-bottom:14px}
+  .song-wrap .card{margin-bottom:0;width:100%}
+  .song-chat-toggle{position:absolute;left:100%;top:0;bottom:0;width:24px;margin-left:2px;border:1px solid var(--line);background:var(--surface);border-radius:0 var(--radius) var(--radius) 0;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:14px;transition:all .15s;z-index:5}
+  .song-chat-toggle:hover{color:var(--ink);background:var(--accent-soft)}
+  .song-chat{position:absolute;left:100%;top:0;bottom:0;width:210px;border:1px solid var(--line);border-left:none;border-radius:0 var(--radius) var(--radius) 0;background:var(--surface);display:flex;flex-direction:column;z-index:6;opacity:0;pointer-events:none;transform:translateX(-8px);transition:opacity .2s ease,transform .2s ease,bottom .2s ease;box-shadow:4px 0 12px rgba(0,0,0,.2);overflow:hidden}
+  .song-chat.open{opacity:1;pointer-events:auto;transform:translateX(0)}
+  .song-chat.expanded{bottom:calc(-1 * min(300px, 60vh));z-index:20;box-shadow:6px 0 24px rgba(0,0,0,.4)}
+  .song-chat-head{font-size:11px;font-weight:700;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;white-space:nowrap;flex:none}
+  .song-chat-head .cnt{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:1px 6px;font-size:10px}
+  .song-chat-head .expand-btn{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:0 2px;line-height:1}
+  .song-chat-head .expand-btn:hover{color:var(--ink)}
+  .song-chat.expanded .song-chat-body .scmt{font-size:14px;line-height:1.5;margin-bottom:8px}
+  .song-chat.expanded .song-chat-body .scmt .scmt-h b{font-size:14px}
+  .song-chat.expanded .song-chat-body .scmt .scmt-h .t{font-size:11px}
+  .song-chat.expanded .song-chat-body .scmt .scmt-t{font-size:14px}
+  .song-chat.expanded .song-chat-input input{font-size:14px;padding:8px 10px}
+  .song-chat.expanded .song-chat-input button{font-size:14px;padding:8px 12px}
+  .song-chat-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:5px 7px;min-height:0}
+  .song-chat-body .scmt{font-size:11px;margin-bottom:5px;line-height:1.3;overflow-wrap:break-word;word-break:normal}
+  .song-chat-body .scmt .scmt-h{display:flex;align-items:baseline;gap:4px}
+  .song-chat-body .scmt .scmt-h b{color:var(--ink);font-weight:600;flex:none}
+  .song-chat-body .scmt .scmt-h .t{color:var(--muted);font-size:9px;white-space:nowrap}
+  .song-chat-body .scmt .scmt-t{color:var(--ink);margin-top:1px}
+  .song-chat-input{padding:5px 7px;border-top:1px solid var(--line);display:flex;gap:3px;flex:none}
+  .song-chat-input input{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 7px;font-size:11px;font-family:inherit;min-width:0}
+  .song-chat-input input:focus{outline:none;border-color:var(--accent)}
+  .song-chat-input button{border:none;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;flex:none}
+  .tag-lbl{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;vertical-align:middle;margin-left:2px;white-space:nowrap}
+  .tag-lbl.tag-on{background:rgba(224,128,121,.15);color:var(--down);border:1px solid rgba(224,128,121,.25)}
+  .tag-lbl.tag-off{background:rgba(95,185,138,.18);color:var(--up);border:1px solid rgba(95,185,138,.3)}
+  .loading,.empty{text-align:center;color:var(--muted);padding:60px 20px}
+  .empty h3{color:var(--ink);margin:0 0 6px;font-weight:600}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+  .card-top{display:flex;gap:12px;padding:16px 18px;align-items:center}
+  .rank{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted);font-size:13px;min-width:22px;text-align:center}
+  .rank.top{color:var(--accent)}
+  .rank.medal{min-width:30px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1}
+  .rank.medal.r1{background:linear-gradient(135deg,#ffe583,#e0b021);color:#3a2c00;box-shadow:0 2px 10px rgba(224,176,33,.45)}
+  .rank.medal.r2{background:linear-gradient(135deg,#eef0f5,#b9bcc9);color:#2a2c33;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .rank.medal.r3{background:linear-gradient(135deg,#edb079,#c47e38);color:#3a2200;box-shadow:0 2px 10px rgba(196,126,56,.4)}
+  .card.leader{border-color:rgba(224,176,33,.55);background:linear-gradient(180deg,rgba(224,176,33,.12),var(--surface) 130px);box-shadow:0 0 0 1px rgba(224,176,33,.35),0 14px 40px rgba(0,0,0,.5)}
+  .card.leader .card-name h2{color:#ffe17a;font-size:18px;white-space:normal;overflow:visible;text-overflow:clip}
+  .card.leader .avatar{box-shadow:0 0 0 2px #e0b021}
+  .lead-tag{display:inline-block;vertical-align:middle;margin-left:8px;font-size:11px;font-weight:700;color:#3a2c00;background:linear-gradient(135deg,#ffe583,#e0b021);padding:2px 9px;border-radius:20px;white-space:nowrap}
+  .avatar{width:50px;height:50px;border-radius:50%;flex:none;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .card-name{flex:1;min-width:0}
+  .card-name h2{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-name span{font-size:12px;color:var(--muted)}
+  .votes{display:flex;align-items:center;gap:4px;flex:none}
+  .vbtn{width:34px;height:34px;border:1px solid var(--line);background:var(--surface);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .12s ease;font-size:15px}
+  .vbtn:hover{border-color:#3a3a40}
+  .vbtn.up.on{color:#fff;background:var(--up);border-color:var(--up)}
+  .vbtn.down.on{color:#fff;background:var(--down);border-color:var(--down)}
+  .score{min-width:32px;text-align:center;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+  .score.pos{color:var(--up)} .score.neg{color:var(--down)}
+  .comments{border-top:1px solid var(--line);padding:6px 18px 4px}
+  .comment{display:flex;gap:8px;padding:8px 0;font-size:14px;align-items:baseline}
+  .comment b{font-weight:600;flex:none}
+  .comment .txt{color:var(--ink);min-width:0;word-break:break-word}
+  .comment .meta{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;flex:none}
+  .no-c{color:var(--muted);font-size:13px;padding:10px 0}
+  .add-c{display:flex;gap:8px;padding:12px 0 14px;border-top:1px dashed var(--line)}
+  .add-c input{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--ink)}
+  .add-c input:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+  .add-c input:disabled{opacity:.5}
+  .add-c button{border:none;background:var(--accent);color:var(--accent-ink);font-weight:600;border-radius:10px;padding:9px 16px;font-size:14px}
+  .add-c button:hover{filter:brightness(.9)}
+  .fab{position:fixed;right:24px;bottom:24px;z-index:30;width:58px;height:58px;border-radius:50%;border:none;background:var(--accent);color:var(--accent-ink);font-size:28px;line-height:1;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:transform .15s ease}
+  .fab:hover{transform:scale(1.06)}
+  .overlay{position:fixed;inset:0;z-index:40;background:rgba(20,20,30,.45);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px)}
+  .overlay.show{display:flex}
+  .modal{background:var(--surface);border-radius:18px;width:100%;max-width:400px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.25);animation:pop .18s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  .modal h3{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
+  .modal p{margin:0 0 18px;color:var(--muted);font-size:14px}
+  .modal label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+  .modal input[type=text],.modal input[type=password]{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px 14px;font-size:15px;color:var(--ink)}
+  .modal input:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+  .file{display:flex;align-items:center;gap:12px;margin-top:6px}
+  .file-prev{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:18px}
+  .file-prev img{width:100%;height:100%;object-fit:cover}
+  .file label{display:inline-block;margin:0;font-size:13px;color:var(--accent);font-weight:600;cursor:pointer}
+  .file input{display:none}
+  .modal .primary{width:100%;margin-top:22px;border:none;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;border-radius:11px;padding:13px}
+  .modal .primary:disabled{opacity:.5;cursor:not-allowed}
+  .modal .ghost{width:100%;margin-top:8px;border:none;background:none;color:var(--muted);font-size:14px;padding:8px}
+  .modal .ghost.danger{color:var(--down)}
+  .modal .err{color:var(--down);font-size:13px;margin-top:12px;min-height:18px}
+  #admin{display:none}
+  #admin.show{display:block}
+  .admin-row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .admin-row .a-name{font-weight:600;flex:none}
+  .admin-row .a-sub{color:var(--ink);font-size:13px;flex:1 1 100%;min-width:0;white-space:pre-wrap;word-break:break-word;order:9;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;line-height:1.4}
+  .del{border:1px solid var(--line);background:var(--surface);color:var(--down);font-weight:600;font-size:13px;border-radius:9px;padding:7px 12px;flex:none}
+  .del:hover{background:#2a1a1a;border-color:var(--down)}
+  .admin-h{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:24px 0 12px}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:60;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:11px 18px;border-radius:11px;opacity:0;pointer-events:none;transition:all .2s ease}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #chat{position:fixed;top:0;left:0;bottom:0;width:320px;max-width:85vw;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:25;transform:translateX(-100%);transition:transform .22s ease}
+  #chat.open{transform:none}
+  .chat-head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .chat-head .t{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+  .chat-head .live-dot{width:8px;height:8px;border-radius:50%;background:var(--up);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(95,185,138,.5)}70%{box-shadow:0 0 0 7px rgba(95,185,138,0)}100%{box-shadow:0 0 0 0 rgba(95,185,138,0)}}
+  .chat-head .right{display:flex;align-items:center;gap:10px}
+  .chat-head .online{font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap}
+  .chat-close{background:none;border:none;color:var(--muted);font-size:15px;line-height:1;padding:2px 4px;border-radius:6px}
+  .chat-close:hover{color:var(--ink)}
+  #chatMsgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:11px}
+  #chatMsgs .no-c{padding:0}
+  .msg{font-size:14px;display:flex;flex-direction:column;gap:3px;max-width:90%}
+  .msg.me{align-self:flex-end;align-items:flex-end}
+  .msg .a{font-size:11px;color:var(--muted);display:flex;gap:8px}
+  .msg .a b{color:var(--ink);font-weight:600}
+  .msg .b{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 11px;word-break:break-word;line-height:1.35}
+  .msg.me .b{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .msg.grouped{margin-top:-6px}
+  .chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+  .chat-input input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink)}
+  .chat-input input:focus{outline:none;border-color:var(--accent)}
+  .chat-input input:disabled{opacity:.5}
+  .chat-input button{border:none;background:var(--accent);color:var(--accent-ink);font-weight:600;border-radius:10px;padding:0 15px;font-size:14px}
+  .chat-toggle{position:fixed;left:24px;bottom:24px;z-index:30;width:58px;height:58px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transition:left .22s ease}
+  @media(min-width:900px){
+    body.chat-open{padding-left:320px}
+    body.chat-open .chat-toggle{left:344px}
+  }
+  .msg-del{background:none;border:none;color:var(--down);font-size:11px;cursor:pointer;padding:0 2px;margin-left:auto}
+  .settings{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 16px 16px}
+  .settings .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .settings .row:last-of-type{border-bottom:none}
+  .settings .row label{font-size:14px;color:var(--ink)}
+  .settings .row input{width:96px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font-size:14px;text-align:right}
+  .settings .row input:focus{outline:none;border-color:var(--accent)}
+  .settings .save{margin-top:16px;width:100%;border:none;background:var(--accent);color:var(--accent-ink);font-weight:600;border-radius:10px;padding:12px;font-size:14px}
+  /* Slim custom scrollbars */
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:6px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22)}
+  *{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.1) transparent}
+  /* Comment collapse */
+  .cmts-h{display:none}
+  .cmts-h.shown{display:block;animation:cmtsIn .22s ease}
+  @keyframes cmtsIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .cmts-m{display:flex;justify-content:center;padding:20px 0 10px;margin-top:-12px;background:linear-gradient(to bottom,transparent,var(--surface) 60%)}
+  .cmts-more-btn{background:rgba(255,255,255,.05);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);color:var(--muted);font-size:12px;font-weight:600;border-radius:20px;padding:7px 18px;cursor:pointer;transition:all .15s ease;font-family:inherit;letter-spacing:.01em}
+  .cmts-more-btn:hover{background:rgba(255,255,255,.1);color:var(--ink);border-color:rgba(255,255,255,.2);transform:translateY(-1px)}
+  /* Announcement banner */
+  #annBanner{position:fixed;top:14px;right:14px;z-index:70;max-width:340px;background:linear-gradient(135deg,#ffb020,#ff7a59);color:#1a1100;border-radius:14px;padding:13px 16px;box-shadow:0 14px 36px rgba(255,122,89,.35),0 2px 8px rgba(0,0,0,.3);display:none;gap:10px;align-items:flex-start;animation:annIn .35s cubic-bezier(.2,.9,.3,1.3)}
+  #annBanner.show{display:flex}
+  #annBanner .ico{font-size:18px;line-height:1;flex:none;animation:annBell 1.6s ease-in-out infinite}
+  #annBanner .body{flex:1;min-width:0}
+  #annBanner .ttl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-bottom:3px}
+  #annBanner .txt{font-size:14px;font-weight:600;line-height:1.35;word-break:break-word}
+  #annBanner .x{flex:none;background:rgba(0,0,0,.12);border:none;color:#1a1100;width:22px;height:22px;border-radius:50%;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center}
+  #annBanner .x:hover{background:rgba(0,0,0,.22)}
+  @keyframes annIn{0%{opacity:0;transform:translateX(16px) scale(.95)}100%{opacity:1;transform:none}}
+  @keyframes annBell{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(10deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(6deg)}50%{transform:rotate(0)}}
+  @media(max-width:480px){#annBanner{left:14px;right:14px;max-width:none;top:10px}}
+  /* Lock toggle switch */
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0}
+  .switch{position:relative;display:inline-block;width:44px;height:25px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;cursor:pointer;inset:0;background:var(--accent-soft);border-radius:25px;transition:.18s}
+  .slider:before{position:absolute;content:"";height:19px;width:19px;left:3px;bottom:3px;background:var(--ink);border-radius:50%;transition:.18s}
+  input:checked + .slider{background:var(--down)}
+  input:checked + .slider:before{transform:translateX(19px);background:#fff}
+  /* Admin extras */
+  .admin-block{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+  .admin-block .lbl{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .ann-form textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);resize:vertical;min-height:90px;font-family:inherit}
+  .ann-form textarea:focus{outline:none;border-color:var(--accent)}
+  .ann-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .ann-row select,.ann-row input[type=number]{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font-size:13px}
+  .btn-sm{border:none;background:var(--accent);color:var(--accent-ink);font-weight:600;border-radius:9px;padding:8px 14px;font-size:13px}
+  .btn-sm.ghost2{background:var(--accent-soft);color:var(--ink)}
+  .btn-sm.danger{background:var(--down);color:#fff}
+  .ann-current{margin-top:10px;font-size:12px;color:var(--muted);padding:8px 10px;background:var(--bg);border-radius:9px;border:1px dashed var(--line)}
+  .bulk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .bulk-row input[type=number]{width:70px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font-size:13px;text-align:center}
+  .danger-zone{border-color:var(--down)}
+  .danger-zone .lbl{color:var(--down)}
+  .admin-row{flex-wrap:wrap}
+  .adj-form{display:flex;align-items:center;gap:5px;flex:none}
+  .adj-form input[type=number]{width:50px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 7px;font-size:12px;text-align:center}
+  .mini{border:1px solid var(--line);background:var(--bg);color:var(--muted);font-weight:600;font-size:12px;border-radius:8px;padding:6px 9px;flex:none}
+  .mini:hover{color:var(--ink);border-color:#3a3a40}
+  .mini.pin-on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+  .mini.ban{color:var(--down)}
+  .mini.ban:hover{background:#2a1a1a;border-color:var(--down)}
+  .ban-add{display:flex;gap:8px;margin-top:8px}
+  .ban-add input{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 10px;font-size:13px}
+  /* Admin akordeon */
+  .admin-intro{color:var(--muted);font-size:13px;margin:0 0 14px}
+  details.acc{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+  details.acc>summary{list-style:none;cursor:pointer;padding:14px 16px;font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;user-select:none}
+  details.acc>summary::-webkit-details-marker{display:none}
+  details.acc>summary::after{content:"\25be";margin-left:auto;color:var(--muted);transition:transform .2s ease}
+  details.acc[open]>summary::after{transform:rotate(180deg)}
+  details.acc>summary:hover{background:rgba(255,255,255,.03)}
+  details.acc.danger-acc>summary{color:var(--down)}
+  .acc-body{padding:4px 16px 16px}
+  .acc-count{font-weight:600;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:1px 9px}
+  .acc-body .settings{background:transparent;border:none;padding:0}
+  .acc-body .admin-row:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>Emre Sayraç Sevilenler<small>topluluk panosu</small></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <span class="who" id="whoami"></span>
+      <button class="link" id="adminBtn">Yönetim</button>
+    </div>
+  </div>
+</header>
+
+<div id="annBanner">
+  <span class="ico">📣</span>
+  <div class="body">
+    <div class="ttl">Duyuru</div>
+    <div class="txt" id="annText"></div>
+  </div>
+  <button class="x" id="annClose" aria-label="Kapat">✕</button>
+</div>
+
+<main>
+  <div id="board">
+    <div id="feed">
+      <div id="list"><div class="loading">Yükleniyor…</div></div>
+    </div>
+    <aside id="songs">
+      <div class="songs-head">🎵 Leak Paylaşım</div>
+      <div class="song-upload">
+        <input type="text" id="songTitle" placeholder="Leak'in ismini yaz (sanatçı ve şarkısı)" maxlength="60" />
+        <input type="text" id="songUploader" placeholder="Paylaşan kişi (ismin)" maxlength="30" />
+        <div class="song-opts">
+          <label class="opt"><input type="radio" name="songTag" value="tag"> ❌ Taglı</label>
+          <label class="opt"><input type="radio" name="songTag" value="notag" checked> ✅ Tagsız</label>
+        </div>
+        <label class="song-file">
+          <input type="file" id="songFile" accept="audio/mpeg,audio/wav,audio/x-wav,audio/wave,.mp3,.wav" hidden />
+          <span id="songFileName">🎧 Müzik seç (MP3/WAV)</span>
+        </label>
+        <button id="songUploadBtn" onclick="uploadSong()">Yükle</button>
+        <div class="song-err" id="songErr"></div>
+      </div>
+      <div id="songList"><div class="loading">Yükleniyor…</div></div>
+    </aside>
+  </div>
+  <div id="admin">
+    <p class="admin-intro">Yönetim paneli — başlıklara tıklayarak bölümleri aç/kapat.</p>
+
+    <details class="acc ann-form" open>
+      <summary>📣 Duyuru</summary>
+      <div class="acc-body">
+        <div class="lbl">Sağ üstte herkese gösterilecek duyuru mesajı</div>
+        <textarea id="annMsg" maxlength="280" placeholder="Örn: Bu akşam 21:00'de canlı yayın var!"></textarea>
+        <div class="ann-row">
+          <select id="annDur">
+            <option value="300">5 dakika</option>
+            <option value="900">15 dakika</option>
+            <option value="3600" selected>1 saat</option>
+            <option value="21600">6 saat</option>
+            <option value="86400">1 gün</option>
+            <option value="0">Süresiz (ben kaldırana kadar)</option>
+          </select>
+          <button class="btn-sm" onclick="publishAnnouncement()">Yayınla</button>
+          <button class="btn-sm danger" onclick="clearAnnouncement()">Duyuruyu kaldır</button>
+        </div>
+        <div class="ann-current" id="annCurrent">Şu an aktif duyuru yok.</div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>🔒 Site kontrolü</summary>
+      <div class="acc-body">
+        <div class="toggle-row">
+          <label for="lockToggle">Siteyi salt-okunur yap (oy/yorum/mesaj/kişi ekleme kapanır)</label>
+          <label class="switch"><input type="checkbox" id="lockToggle" onchange="saveLock(this.checked)"><span class="slider"></span></label>
+        </div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>⚖️ Toplu oy</summary>
+      <div class="acc-body">
+        <div class="lbl">Tüm kişilere aynı anda oy ekle (negatif yazarsan azaltır)</div>
+        <div class="bulk-row">
+          <input type="number" id="bulkAmount" value="1">
+          <button class="btn-sm" onclick="adminBulkVote('up')">Herkese ▲ ekle</button>
+          <button class="btn-sm ghost2" onclick="adminBulkVote('down')">Herkese ▼ ekle</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>⚙️ Kurallar</summary>
+      <div class="acc-body"><div id="adminSettings"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>👥 Kişiler <span class="acc-count" id="cntPeople"></span></summary>
+      <div class="acc-body"><div id="adminPeople"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>🎵 Şarkılar <span class="acc-count" id="cntSongs"></span></summary>
+      <div class="acc-body"><div id="adminSongs"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>🎵 Şarkı Yorumları <span class="acc-count" id="cntSongComments"></span></summary>
+      <div class="acc-body"><div id="adminSongComments"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>💬 Sohbet mesajları <span class="acc-count" id="cntMessages"></span></summary>
+      <div class="acc-body"><div id="adminMessages"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>🗨️ Yorumlar <span class="acc-count" id="cntComments"></span></summary>
+      <div class="acc-body"><div id="adminComments"></div></div>
+    </details>
+
+    <details class="acc">
+      <summary>🚫 Engellenen IP'ler <span class="acc-count" id="cntBanned"></span></summary>
+      <div class="acc-body">
+        <div class="ban-add">
+          <input type="text" id="banIpInput" placeholder="IP adresi yaz ve engelle...">
+          <button class="btn-sm danger" onclick="adminBanIpManual()">Engelle</button>
+        </div>
+        <div id="adminBanned" style="margin-top:10px"></div>
+      </div>
+    </details>
+
+    <details class="acc danger-acc">
+      <summary>⚠️ Tehlikeli işlemler</summary>
+      <div class="acc-body">
+        <div class="lbl">Bu işlemler geri alınamaz</div>
+        <div class="bulk-row">
+          <button class="btn-sm danger" onclick="adminResetVotes(this)">Tüm oyları sıfırla</button>
+          <button class="btn-sm danger" onclick="adminClearChat(this)">Sohbeti tamamen temizle</button>
+        </div>
+      </div>
+    </details>
+  </div>
+</main>
+
+<button class="fab" id="fab" title="Kişi ekle">+</button>
+
+<aside id="chat">
+  <div class="chat-head">
+    <span class="t"><span class="live-dot"></span>Sohbet</span>
+    <div class="right">
+      <span class="online" id="online">bağlanıyor…</span>
+      <button class="chat-close" id="chatClose" aria-label="Kapat">✕</button>
+    </div>
+  </div>
+  <div id="chatMsgs"><div class="no-c">Yükleniyor…</div></div>
+  <div class="chat-input">
+    <input type="text" id="chatInput" placeholder="Mesaj yaz…" maxlength="300"
+           onkeydown="if(event.key==='Enter')sendMessage()" />
+    <button onclick="sendMessage()">Gönder</button>
+  </div>
+</aside>
+<button class="chat-toggle" id="chatToggle" title="Sohbet" aria-label="Sohbeti aç">💬</button>
+
+<div class="overlay" id="regModal">
+  <div class="modal">
+    <h3>Hoş geldin, Emre Sayraç Panosu.</h3>
+    <p>Başlamak için bir isim yaz. Yorumlar bu isim ile gözükecek.</p>
+    <label>İsmin</label>
+    <input type="text" id="regName" placeholder="Örnek: Ege" maxlength="15" />
+    <button class="primary" id="regBtn">Devam et</button>
+    <button class="ghost danger" id="regLogout" style="display:none">Çıkış yap</button>
+  </div>
+</div>
+
+<div class="overlay" id="addModal">
+  <div class="modal">
+    <h3>Kişi ekle</h3>
+    <p>Panoya yeni bir isim ekle. İstersen profil fotoğrafı da seçebilirsin.</p>
+    <label>İsim</label>
+<input type="text" id="addName" placeholder="Eklenecek kişinin ismi" maxlength="15" />
+    <label>Profil fotoğrafı <span style="font-weight:400;color:var(--muted)">(opsiyonel)</span></label>
+    <div class="file">
+      <div class="file-prev" id="filePrev">★</div>
+      <label for="addPhoto">Fotoğraf seç</label>
+      <input type="file" id="addPhoto" accept="image/*" />
+    </div>
+    <div class="err" id="addErr"></div>
+    <button class="primary" id="addBtn">Tamam, ekle</button>
+    <button class="ghost" id="addCancel">Vazgeç</button>
+  </div>
+</div>
+
+<div class="overlay" id="pwModal">
+  <div class="modal">
+    <h3>Yönetim girişi</h3>
+    <p>Devam etmek için giriş yap.</p>
+    <label>E-posta</label>
+    <input type="text" id="admEmail" placeholder="admin@ornek.com" autocomplete="username" />
+    <label>Şifre</label>
+    <input type="password" id="admPass" placeholder="••••••••" autocomplete="current-password" />
+    <div class="err" id="pwErr"></div>
+    <button class="primary" id="pwBtn">Gir</button>
+    <button class="ghost" id="pwCancel">Vazgeç</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL      = "https://araxwuockcosblymalqi.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFyYXh3dW9ja2Nvc2JseW1hbHFpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzM2NjgsImV4cCI6MjA5ODQwOTY2OH0.Nb_Zq9MSP-IuFVkMsGXVF-39FzM35ouZY2_Oo6uAhq8";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+
+let myName = localStorage.getItem("kursu_name") || "";
+let myVotes = {};
+let isOp = false;
+let expandedComments = new Set();
+let mySongVotes = {};
+let pickedSong = null;
+
+const initials = (n) => n.trim().slice(0,2).toUpperCase();
+const esc = (s) => (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function ago(ts){
+  const s = (Date.now() - new Date(ts).getTime())/1000;
+  if(s < 60) return "az önce";
+  if(s < 3600) return Math.floor(s/60)+" dk";
+  if(s < 86400) return Math.floor(s/3600)+" sa";
+  return Math.floor(s/86400)+" g";
+}
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(()=> t.classList.remove("show"), 2500);
+}
+const anyModalOpen = () => [...document.querySelectorAll(".overlay")].some(o => o.classList.contains("show"));
+const typing = () => [...document.querySelectorAll(".add-c input")].some(i => i.value.trim() || i === document.activeElement);
+function setName(v){
+  myName = v;
+  localStorage.setItem("kursu_name", v);
+  $("whoami").innerHTML = "Merhaba, <b>"+esc(v)+"</b>";
+  const su = $("songUploader"); if(su && !su.value) su.value = v;
+}
+
+async function init(){
+  await sb.auth.signOut();
+  if(myName) $("whoami").innerHTML = "Merhaba, <b>"+esc(myName)+"</b>";
+  else { $("regLogout").style.display="none"; $("regModal").classList.add("show"); }
+  await loadFeed();
+  loadSongs();
+  await checkOp();
+  await loadAnnouncement();
+  initChat();
+  try{
+    sb.channel("live")
+      .on("postgres_changes",{event:"*",schema:"public",table:"people"}, safeRefresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"comments"}, safeRefresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"announcement"}, loadAnnouncement)
+      .subscribe();
+  }catch(e){}
+  setInterval(safeRefresh, 15000);
+  setInterval(loadAnnouncement, 30000);
+}
+
+let annDismissedAt = null;
+async function loadAnnouncement(){
+  try{
+    const { data: a } = await sb.from("announcement").select("*").eq("id",1).single();
+    if(!a || !a.active || !a.message){ $("annBanner").classList.remove("show"); return; }
+    if(a.expires_at && new Date(a.expires_at) <= new Date()){ $("annBanner").classList.remove("show"); return; }
+    if(annDismissedAt === a.updated_at){ return; }
+    $("annText").textContent = a.message;
+    $("annBanner").classList.add("show");
+  }catch(e){}
+}
+$("annClose").onclick = async ()=>{
+  $("annBanner").classList.remove("show");
+  try{
+    const { data: a } = await sb.from("announcement").select("updated_at").eq("id",1).single();
+    if(a) annDismissedAt = a.updated_at;
+  }catch(e){}
+};
+
+function safeRefresh(){
+  if($("admin").classList.contains("show") || anyModalOpen() || typing()) return;
+  loadFeed();
+  const st = $("songTitle");
+  const songBusy = songPlaying() || (st && (st === document.activeElement || st.value.trim()));
+  const chatBusy = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith("schat-in-");
+  if(!songBusy && !chatBusy) loadSongs();
+}
+
+async function refreshVotes(){
+  const { data } = await sb.rpc("my_votes");
+  myVotes = {};
+  (data||[]).forEach(v => myVotes[v.person_id] = v.dir);
+}
+
+// ---------- Şarkı Oylama ----------
+function songPlaying(){
+  return [...document.querySelectorAll("#songList audio")].some(a => !a.paused && !a.ended && a.currentTime > 0);
+}
+async function refreshSongVotes(){
+  const { data } = await sb.rpc("my_song_votes");
+  mySongVotes = {};
+  (data||[]).forEach(v => mySongVotes[v.song_id] = v.dir);
+}
+let songCommentsCache = {};
+let openSongChats = new Set();
+let expandedSongChats = new Set();
+async function loadSongs(){
+  await refreshSongVotes();
+  let { data: songs } = await sb.from("songs").select("id,title,file_url,uploader,tagged,upvotes,downvotes,created_at,pinned");
+  const { data: scmts } = await sb.from("song_comments").select("id,song_id,author,text,created_at").order("created_at",{ascending:false});
+  songCommentsCache = {};
+  (scmts||[]).forEach(c => { (songCommentsCache[c.song_id] = songCommentsCache[c.song_id]||[]).push(c); });
+  songs = (songs||[]).sort((a,b)=>
+    ((b.pinned?1:0) - (a.pinned?1:0))
+    || (((b.upvotes||0)-(b.downvotes||0)) - ((a.upvotes||0)-(a.downvotes||0)))
+    || (new Date(b.created_at) - new Date(a.created_at))
+  );
+  const el = $("songList");
+  if(!songs.length){ el.innerHTML = '<div class="no-c">Henüz şarkı yok. İlk şarkıyı sen yükle.</div>'; return; }
+  el.innerHTML = songs.map((sg,i)=>{
+    const score = (sg.upvotes||0)-(sg.downvotes||0);
+    const sc = score>0?"pos":score<0?"neg":"";
+    const mv = mySongVotes[sg.id];
+    const top3 = i < 3 && !sg.pinned;
+    const rankCls = "rank" + (top3 ? " medal r"+(i+1) : "") + (i===0 ? " top" : "");
+    const rankInner = sg.pinned ? "📌" : (i < 3 ? String(i+1) : String(i+1).padStart(2,'0'));
+    const ext = /\.wav(\?|$)/i.test(sg.file_url) ? "wav" : "mp3";
+    const tagLbl = sg.tagged ? '<span class="tag-lbl tag-on">❌ Taglı</span>' : '<span class="tag-lbl tag-off">✅ Tagsız</span>';
+    const cs = songCommentsCache[sg.id]||[];
+    const isOpen = openSongChats.has(sg.id);
+    const isExpanded = expandedSongChats.has(sg.id);
+    const scmtsHtml = cs.length ? cs.map(c=>`<div class="scmt"><div class="scmt-h"><b>${esc(c.author)}</b><span class="t">${ago(c.created_at)}</span></div><div class="scmt-t">${esc(c.text)}</div></div>`).join("") : '<div class="scmt" style="color:var(--muted)">İlk yorumu sen yaz.</div>';
+    return `
+    <div class="song-wrap">
+      <div class="card song-card${i===0 ? ' leader' : ''}">
+        <div class="card-top">
+          <div class="${rankCls}">${rankInner}</div>
+          <div class="card-name">
+            <h2>${esc(sg.title)}.${ext} ${tagLbl}${i===0 ? ' <span class="lead-tag">👑 Lider</span>' : ''}</h2>
+            <span class="score ${sc}">🎤 ${esc(sg.uploader||'Anonim')} · ${score>0?'+':''}${score} puan</span>
+          </div>
+          <div class="votes">
+            <button class="vbtn up ${mv==='up'?'on':''}" aria-label="Beğen" onclick="voteSong('${sg.id}','up')">▲</button>
+            <button class="vbtn down ${mv==='down'?'on':''}" aria-label="Beğenme" onclick="voteSong('${sg.id}','down')">▼</button>
+          </div>
+        </div>
+        <div class="player">
+          <audio preload="none" oncontextmenu="return false" src="${esc(sg.file_url)}"></audio>
+          <button class="pp" type="button" aria-label="Oynat">▶</button>
+          <div class="seek"><div class="seek-fill"></div></div>
+          <span class="ptime">0:00</span>
+          <button class="vmute" type="button" aria-label="Sesi kapat">🔊</button>
+        </div>
+      </div>
+      <div class="song-chat-toggle" onclick="toggleSongChat('${sg.id}')" title="Sohbet">💬</div>
+      <div class="song-chat${isOpen?' open':''}${isExpanded?' expanded':''}" id="schat-${sg.id}">
+        <div class="song-chat-head">Yorumlar <span class="cnt">${cs.length}</span><button class="expand-btn" onclick="toggleSongChatExpand('${sg.id}')" title="Büyüt">⤢</button></div>
+        <div class="song-chat-body" id="schat-body-${sg.id}">${scmtsHtml}</div>
+        <div class="song-chat-input">
+          <input type="text" id="schat-in-${sg.id}" placeholder="Yorum..." maxlength="200" onkeydown="if(event.key==='Enter')sendSongComment('${sg.id}')">
+          <button onclick="sendSongComment('${sg.id}')">➤</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  wireSongPlayers();
+  openSongChats.forEach(id => { const b = $("schat-body-"+id); if(b) b.scrollTop = 0; });
+}
+function wireSongPlayers(){
+  const fmt = t => { t = Math.floor(t||0); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); };
+  document.querySelectorAll("#songList .player").forEach(pl=>{
+    const audio = pl.querySelector("audio");
+    const pp    = pl.querySelector(".pp");
+    const seek  = pl.querySelector(".seek");
+    const fill  = pl.querySelector(".seek-fill");
+    const time  = pl.querySelector(".ptime");
+    const vmute = pl.querySelector(".vmute");
+    pp.onclick = ()=>{
+      if(audio.paused){
+        document.querySelectorAll("#songList audio").forEach(a=>{ if(a!==audio) a.pause(); });
+        audio.play();
+      } else audio.pause();
+    };
+    audio.onplay  = ()=> pp.textContent = "⏸";
+    audio.onpause = ()=> pp.textContent = "▶";
+    audio.onended = ()=>{ pp.textContent = "▶"; fill.style.width = "0%"; };
+    audio.onloadedmetadata = ()=>{ time.textContent = fmt(0)+" / "+fmt(audio.duration); };
+    audio.ontimeupdate = ()=>{
+      const d = audio.duration || 0;
+      fill.style.width = d ? (audio.currentTime/d*100)+"%" : "0%";
+      time.textContent = fmt(audio.currentTime)+" / "+fmt(d);
+    };
+    seek.onclick = (e)=>{
+      const r = seek.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - r.left)/r.width));
+      if(audio.duration) audio.currentTime = ratio * audio.duration;
+    };
+    vmute.onclick = ()=>{ audio.muted = !audio.muted; vmute.textContent = audio.muted ? "🔇" : "🔊"; };
+  });
+}
+async function voteSong(id, dir){
+  if(!myName){ openReg(); return; }
+  const { error } = await sb.rpc("cast_song_vote", { p_song: id, p_dir: dir });
+  if(error){
+    console.error("cast_song_vote hata:", error);
+    const m = error.message || "";
+    if(m.includes("locked")) toast("Site şu an salt-okunur modda.");
+    else if(m.includes("banned")) toast("Bu cihazdan işlem yapamazsın.");
+    else toast("Oy verilemedi: " + (error.message || error.code || "bilinmeyen hata"));
+    return;
+  }
+  loadSongs();
+}
+async function uploadSong(){
+  if(!myName){ openReg(); return; }
+  const title = $("songTitle").value.trim();
+  if(!title){ $("songErr").textContent = "Şarkıya bir isim ver."; return; }
+  const uploader = $("songUploader").value.trim() || myName;
+  if(!uploader){ $("songErr").textContent = "Paylaşan ismini yaz."; return; }
+  const tagged = document.querySelector('input[name="songTag"]:checked').value === "tag";
+  if(!pickedSong){ $("songErr").textContent = "Bir müzik dosyası (MP3/WAV) seç."; return; }
+  $("songUploadBtn").disabled = true; $("songErr").textContent = "Yükleniyor…";
+  const ext = /\.wav$/i.test(pickedSong.name) ? "wav" : "mp3";
+  const ctype = ext === "wav" ? "audio/wav" : "audio/mpeg";
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+  const { error: upErr } = await sb.storage.from("songs").upload(path, pickedSong, { contentType: ctype });
+  if(upErr){ console.error("song upload:", upErr); $("songUploadBtn").disabled = false; $("songErr").textContent = "Yükleme başarısız."; return; }
+  const url = sb.storage.from("songs").getPublicUrl(path).data.publicUrl;
+  const { error } = await sb.rpc("add_song", { p_title: title, p_url: url, p_uploader: uploader, p_tagged: tagged });
+  $("songUploadBtn").disabled = false;
+  if(error){
+    console.error("add_song hata:", error);
+    const m = error.message || "";
+    if(m.includes("rate")) $("songErr").textContent = "Her saatte sadece 1 dosya yükleyebilirsin.";
+    else if(m.includes("locked")) $("songErr").textContent = "Site şu an salt-okunur modda.";
+    else if(m.includes("banned")) $("songErr").textContent = "Bu cihazdan işlem yapamazsın.";
+    else if(m.includes("uploader")) $("songErr").textContent = "Paylaşan ismini yaz.";
+    else $("songErr").textContent = "Şu an şarkı eklenemiyor.";
+    return;
+  }
+  $("songTitle").value = ""; pickedSong = null; $("songFileName").textContent = "🎧 Müzik seç (MP3/WAV)"; $("songErr").textContent = "";
+  toast("Şarkı yüklendi.");
+  loadSongs();
+}
+function toggleSongChat(id){
+  const el = $("schat-"+id);
+  if(!el) return;
+  if(el.classList.contains("open")){ el.classList.remove("open"); el.classList.remove("expanded"); openSongChats.delete(id); expandedSongChats.delete(id); }
+  else { el.classList.add("open"); openSongChats.add(id); const b = $("schat-body-"+id); if(b) b.scrollTop = 0; }
+}
+function toggleSongChatExpand(id){
+  const el = $("schat-"+id);
+  if(!el) return;
+  if(el.classList.contains("expanded")){ el.classList.remove("expanded"); expandedSongChats.delete(id); }
+  else { el.classList.add("expanded"); expandedSongChats.add(id); }
+}
+async function sendSongComment(id){
+  if(!myName){ openReg(); return; }
+  const inp = $("schat-in-"+id);
+  const text = inp.value.trim();
+  if(!text) return;
+  const { error } = await sb.rpc("add_song_comment", { p_song: id, p_author: myName, p_text: text });
+  if(error){
+    console.error("add_song_comment hata:", error);
+    const m = error.message || "";
+    if(m.includes("locked")) toast("Site şu an salt-okunur modda.");
+    else if(m.includes("banned")) toast("Bu cihazdan işlem yapamazsın.");
+    else toast("Yorum yapılamadı.");
+    return;
+  }
+  inp.value = "";
+  loadSongs();
+}
+$("songFile").onchange = async (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reset = (msg)=>{ pickedSong = null; e.target.value = ""; $("songFileName").textContent = "🎧 Müzik seç (MP3/WAV)"; $("songErr").textContent = msg; };
+  const okExt  = /\.(mp3|wav)$/i.test(f.name);
+  const okType = ["audio/mpeg","audio/mp3","audio/wav","audio/x-wav","audio/wave","audio/vnd.wave",""].includes(f.type);
+  if(!okExt || !okType){ reset("Sadece .mp3 veya .wav uzantılı müzik dosyası yükleyebilirsin."); return; }
+  if(f.size > 25*1024*1024){ reset("Dosya 25MB'tan küçük olmalı."); return; }
+  // İçerik doğrulama: dosya gerçekten MP3 ya da WAV mı? (imza baytları)
+  try{
+    const head = new Uint8Array(await f.slice(0, 12).arrayBuffer());
+    const isID3       = head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33;             // "ID3"
+    const isFrameSync = head[0] === 0xFF && (head[1] & 0xE0) === 0xE0;                          // MPEG audio
+    const isWav       = head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46  // "RIFF"
+                     && head[8] === 0x57 && head[9] === 0x41 && head[10] === 0x56 && head[11] === 0x45; // "WAVE"
+    if(!isID3 && !isFrameSync && !isWav){ reset("Bu dosya geçerli bir MP3/WAV değil (güvenlik reddi)."); return; }
+  }catch(err){ reset("Dosya okunamadı."); return; }
+  pickedSong = f; $("songFileName").textContent = "🎵 " + f.name; $("songErr").textContent = "";
+};
+if(myName) $("songUploader").value = myName;
+
+async function loadFeed(){
+  await refreshVotes();
+  let { data: people } = await sb.from("people").select("id,name,photo_url,upvotes,downvotes,created_at,pinned");
+  const { data: comments } = await sb.from("comments").select("id,person_id,author,text,created_at").order("created_at",{ascending:false});
+  people = (people||[]).sort((a,b)=>
+    ((b.pinned?1:0) - (a.pinned?1:0))
+    || (((b.upvotes||0)-(b.downvotes||0)) - ((a.upvotes||0)-(a.downvotes||0)))
+    || (new Date(b.created_at) - new Date(a.created_at))
+  );
+  const list = $("list");
+  if(people.length === 0){
+    list.innerHTML = '<div class="empty"><h3>Henüz kimse yok</h3>Sağ alttaki + ile ilk kişiyi sen ekle.</div>';
+    return;
+  }
+  list.innerHTML = people.map((p,i)=>{
+    const score = (p.upvotes||0)-(p.downvotes||0);
+    const sc = score>0?"pos":score<0?"neg":"";
+    const mv = myVotes[p.id];
+    const cs = (comments||[]).filter(c => c.person_id === p.id);
+    const avatar = p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : esc(initials(p.name));
+    const rcmt = c => `<div class="comment"><b>${esc(c.author)}</b> <span class="txt">${esc(c.text)}</span><span class="meta">${ago(c.created_at)}</span></div>`;
+    const COLLAPSE_AT = 3;
+    let commentsHtml;
+    if(!cs.length){
+      commentsHtml = `<div class="no-c">İlk yorumu sen yaz.</div>`;
+    } else if(cs.length <= COLLAPSE_AT || expandedComments.has(p.id)){
+      commentsHtml = cs.map(rcmt).join("");
+    } else {
+      commentsHtml = cs.slice(0, COLLAPSE_AT).map(rcmt).join("")
+        + `<div class="cmts-h" id="cmts-h-${p.id}">${cs.slice(COLLAPSE_AT).map(rcmt).join("")}</div>`
+        + `<div class="cmts-m" id="cmts-m-${p.id}"><button class="cmts-more-btn" onclick="expandComments('${p.id}')">+${cs.length - COLLAPSE_AT} yorum daha göster</button></div>`;
+    }
+    const top3 = i < 3 && !p.pinned;
+    const rankCls = "rank" + (top3 ? " medal r"+(i+1) : "") + (i===0 ? " top" : "");
+    const rankInner = p.pinned ? "📌" : (i < 3 ? String(i+1) : String(i+1).padStart(2,'0'));
+    return `
+    <div class="card${i===0 ? ' leader' : ''}">
+      <div class="card-top">
+        <div class="${rankCls}">${rankInner}</div>
+        <div class="avatar">${avatar}</div>
+        <div class="card-name">
+          <h2>${esc(p.name)}${i===0 ? ' <span class="lead-tag">👑 Lider</span>' : ''}</h2>
+          <span>${cs.length} yorum</span>
+        </div>
+        <div class="votes">
+          <button class="vbtn up ${mv==='up'?'on':''}" aria-label="Beğen" onclick="vote('${p.id}','up')">▲</button>
+          <span class="score ${sc}">${score>0?'+':''}${score}</span>
+          <button class="vbtn down ${mv==='down'?'on':''}" aria-label="Beğenme" onclick="vote('${p.id}','down')">▼</button>
+        </div>
+      </div>
+      <div class="comments">
+        ${commentsHtml}
+        <div class="add-c">
+          <input type="text" id="ci-${p.id}" placeholder="Yorum ekle..." maxlength="200"
+                 onkeydown="if(event.key==='Enter')addComment('${p.id}')" />
+          <button onclick="addComment('${p.id}')">Gönder</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function vote(pid, dir){
+  if(!myName){ openReg(); return; }
+  const { error } = await sb.rpc("cast_vote", { p_person: pid, p_dir: dir });
+  if(error){
+    console.error("cast_vote hata:", error);
+    const m = error.message || "";
+    if(m.includes("locked")) toast("Site şu an salt-okunur modda.");
+    else if(m.includes("banned")) toast("Bu cihazdan işlem yapamazsın.");
+    else toast("Oy verilemedi: " + (error.message || error.code || "bilinmeyen hata"));
+    return;
+  }
+  loadFeed();
+}
+
+async function addComment(pid){
+  if(!myName){ openReg(); return; }
+  const inp = $("ci-"+pid);
+  const text = inp.value.trim();
+  if(!text) return;
+  const { error } = await sb.rpc("add_comment", { p_person: pid, p_author: myName, p_text: text });
+  if(error){
+    console.error("add_comment hata:", error);
+    const m = error.message || "";
+    if(m.includes("locked")) toast("Site şu an salt-okunur modda.");
+    else if(m.includes("banned")) toast("Bu cihazdan işlem yapamazsın.");
+    else { inp.value=""; inp.placeholder="Yorum yapıldı"; inp.disabled=true; }
+    return;
+  }
+  inp.value="";
+  loadFeed();
+}
+
+function expandComments(pid){
+  expandedComments.add(pid);
+  const h = document.getElementById("cmts-h-"+pid);
+  const m = document.getElementById("cmts-m-"+pid);
+  if(h) h.classList.add("shown");
+  if(m) m.style.display = "none";
+}
+
+function openReg(){
+  $("regName").value = myName || "";
+  $("regLogout").style.display = myName ? "block" : "none";
+  $("regModal").classList.add("show");
+  setTimeout(()=> $("regName").focus(), 50);
+}
+$("whoami").onclick = ()=>{ if(myName) openReg(); };
+$("regBtn").onclick = ()=>{
+  const v = $("regName").value.trim();
+  if(!v) return;
+  setName(v);
+  $("regModal").classList.remove("show");
+};
+$("regName").onkeydown = (e)=>{ if(e.key==="Enter") $("regBtn").click(); };
+$("regLogout").onclick = ()=>{ localStorage.removeItem("kursu_name"); location.reload(); };
+
+let pickedPhoto = null;
+$("fab").onclick = ()=>{
+  if(!myName){ openReg(); return; }
+  $("addErr").textContent=""; $("addName").value=""; pickedPhoto=null;
+  $("filePrev").innerHTML="★"; $("addPhoto").value="";
+  $("addModal").classList.add("show");
+};
+$("addCancel").onclick = ()=> $("addModal").classList.remove("show");
+$("addPhoto").onchange = (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  if(f.size > 2*1024*1024){ $("addErr").textContent="Fotoğraf 2MB'tan küçük olmalı."; e.target.value=""; return; }
+  pickedPhoto = f;
+  $("filePrev").innerHTML = `<img src="${URL.createObjectURL(f)}">`;
+};
+$("addBtn").onclick = async ()=>{
+  const name = $("addName").value.trim();
+  if(!name){ $("addErr").textContent="Bir isim yaz."; return; }
+  $("addBtn").disabled = true; $("addErr").textContent = "";
+  let photo_url = null;
+  if(pickedPhoto){
+    const ext = (pickedPhoto.name.split(".").pop()||"jpg").toLowerCase();
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const { error: upErr } = await sb.storage.from("avatars").upload(path, pickedPhoto);
+    if(!upErr) photo_url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  }
+  const { error } = await sb.rpc("add_person", { p_name: name, p_photo: photo_url });
+  $("addBtn").disabled = false;
+  if(error){
+    console.error("add_person hata:", error);
+    const m = error.message || "";
+    if(m.includes("locked")) $("addErr").textContent = "Site şu an salt-okunur modda.";
+    else if(m.includes("banned")) $("addErr").textContent = "Bu cihazdan işlem yapamazsın.";
+    else $("addErr").textContent = "Şu an yeni kişi eklenemiyor.";
+    return;
+  }
+  $("addModal").classList.remove("show");
+  loadFeed();
+};
+
+$("adminBtn").onclick = ()=>{
+  if($("admin").classList.contains("show")){ leaveAdmin(); return; }
+  if(isOp){ enterAdmin(); return; }
+  $("pwErr").textContent=""; $("admEmail").value=""; $("admPass").value="";
+  $("pwModal").classList.add("show");
+};
+$("pwCancel").onclick = ()=> $("pwModal").classList.remove("show");
+$("pwBtn").onclick = async ()=>{
+  $("pwErr").textContent = "";
+  const email = $("admEmail").value.trim();
+  const password = $("admPass").value;
+  if(!email || !password){ $("pwErr").textContent="E-posta ve şifre gir."; return; }
+  $("pwBtn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $("pwBtn").disabled = false;
+  if(error){ $("pwErr").textContent="Giriş başarısız."; return; }
+  await checkOp();
+  $("pwModal").classList.remove("show");
+  enterAdmin();
+};
+$("admPass").onkeydown = (e)=>{ if(e.key==="Enter") $("pwBtn").click(); };
+
+async function leaveAdmin(){
+  await sb.auth.signOut();
+  $("admin").classList.remove("show");
+  $("board").style.display = "grid";
+  $("fab").style.display = "flex";
+  $("adminBtn").textContent = "Yönetim";
+  loadFeed();
+  loadSongs();
+}
+async function enterAdmin(){
+  $("board").style.display = "none";
+  $("admin").classList.add("show");
+  $("fab").style.display = "none";
+  $("adminBtn").textContent = "Çıkış";
+  await loadAdmin();
+}
+async function loadAdmin(){
+  const { data: s } = await sb.from("settings").select("*").eq("id",1).single();
+  const v = s || {};
+  $("adminSettings").innerHTML = `
+    <div class="settings">
+      <div class="row"><label>Mesajlar arası min. saniye</label><input type="number" id="s_min" value="${v.msg_min_sec ?? 2}" min="0"></div>
+      <div class="row"><label>Dakikada en fazla mesaj</label><input type="number" id="s_permin" value="${v.msg_per_min ?? 15}" min="1"></div>
+      <div class="row"><label>Mesaj uzunluğu</label><input type="number" id="s_msgmax" value="${v.msg_max ?? 300}" min="1"></div>
+      <div class="row"><label>Kullanıcı adı uzunluğu</label><input type="number" id="s_namemax" value="${v.name_max ?? 15}" min="1"></div>
+      <div class="row"><label>Yorum uzunluğu</label><input type="number" id="s_commax" value="${v.comment_max ?? 200}" min="1"></div>
+      <div class="row"><label>Eklenen kişi adı uzunluğu</label><input type="number" id="s_permax" value="${v.person_max ?? 15}" min="1"></div>
+      <button class="save" onclick="saveSettings()">Kuralları kaydet</button>
+    </div>`;
+  $("lockToggle").checked = !!v.interactions_locked;
+
+  try{
+    const { data: a } = await sb.from("announcement").select("*").eq("id",1).single();
+    if(a && a.active && a.message){
+      const exp = a.expires_at ? `Bitiş: ${new Date(a.expires_at).toLocaleString("tr-TR")}` : "Süresiz";
+      $("annCurrent").innerHTML = `Aktif: <b>${esc(a.message)}</b><br>${exp}`;
+      $("annMsg").value = a.message;
+    } else {
+      $("annCurrent").textContent = "Şu an aktif duyuru yok.";
+    }
+  }catch(e){}
+
+  try{
+    const { data: banned } = await sb.rpc("admin_list_banned");
+    $("adminBanned").innerHTML = (banned||[]).length
+      ? banned.map(b=>`<div class="admin-row"><div class="a-name">${esc(b.ip)}</div><div class="a-sub">${esc(b.reason||"")}</div><button class="mini" onclick="adminUnbanIp('${esc(b.ip)}')">Kaldır</button></div>`).join("")
+      : '<div class="no-c">Engellenen IP yok.</div>';
+    $("cntBanned").textContent = (banned||[]).length || "";
+  }catch(e){ $("adminBanned").innerHTML = '<div class="no-c">Liste alınamadı.</div>'; }
+
+  const { data: msgs } = await sb.rpc("admin_list_messages");
+  $("adminMessages").innerHTML = (msgs||[]).length
+    ? msgs.map(m=>`<div class="admin-row"><div class="a-name">${esc(m.author)}</div><div class="a-sub">${esc(m.text)}</div><button class="mini ban" onclick="adminBanIp('${esc(m.author_ip||'')}')" title="IP'yi engelle">Engelle</button><button class="del" onclick="adminDelMessage(${m.id},this)">Sil</button></div>`).join("")
+    : '<div class="no-c">Mesaj yok.</div>';
+  $("cntMessages").textContent = (msgs||[]).length || "";
+
+  const { data: people } = await sb.rpc("admin_list_people");
+  const { data: comments } = await sb.rpc("admin_list_comments");
+  $("adminPeople").innerHTML = (people||[]).length
+    ? people.map(p=>`<div class="admin-row">
+        <div class="a-name">${esc(p.name)}</div>
+        <div class="a-sub">${(p.upvotes||0)} ▲ / ${(p.downvotes||0)} ▼</div>
+        <div class="adj-form">
+          <input type="number" id="adj-${p.id}" value="1">
+          <button class="mini" onclick="adjustVotes('${p.id}','up')">+▲</button>
+          <button class="mini" onclick="adjustVotes('${p.id}','down')">+▼</button>
+        </div>
+        <button class="mini ${p.pinned?'pin-on':''}" onclick="togglePin('${p.id}',${!p.pinned})">${p.pinned?'📌 Sabit':'Sabitle'}</button>
+        <button class="mini ban" onclick="adminBanIp('${esc(p.created_ip||'')}')" title="Ekleyenin IP'sini engelle">Engelle</button>
+        <button class="del" onclick="adminDelPerson('${p.id}',this)">Sil</button>
+      </div>`).join("")
+    : '<div class="no-c">Kişi yok.</div>';
+  $("cntPeople").textContent = (people||[]).length || "";
+
+  const { data: songs } = await sb.rpc("admin_list_songs");
+  $("adminSongs").innerHTML = (songs||[]).length
+    ? songs.map(sg=>`<div class="admin-row">
+        <div class="a-name">${esc(sg.title)}${sg.uploader?' · 🎤 '+esc(sg.uploader):' · anonim'}${sg.tagged?' · ❌ Taglı':' · ✅ Tagsız'}</div>
+        <div class="a-sub">${(sg.upvotes||0)} ▲ / ${(sg.downvotes||0)} ▼</div>
+        <div class="adj-form">
+          <input type="number" id="sadj-${sg.id}" value="1">
+          <button class="mini" onclick="adjustSongVotes('${sg.id}','up')">+▲</button>
+          <button class="mini" onclick="adjustSongVotes('${sg.id}','down')">+▼</button>
+        </div>
+        <button class="mini ${sg.pinned?'pin-on':''}" onclick="toggleSongPin('${sg.id}',${!sg.pinned})">${sg.pinned?'📌 Sabit':'Sabitle'}</button>
+        <button class="mini ban" onclick="adminBanIp('${esc(sg.created_ip||'')}')" title="Yükleyenin IP'sini engelle">Engelle</button>
+        <button class="del" onclick="adminDelSong('${sg.id}',this)">Sil</button>
+      </div>`).join("")
+    : '<div class="no-c">Şarkı yok.</div>';
+  $("cntSongs").textContent = (songs||[]).length || "";
+
+  const { data: songComments } = await sb.rpc("admin_list_song_comments");
+  $("adminSongComments").innerHTML = (songComments||[]).length
+    ? songComments.map(c=>`<div class="admin-row"><div class="a-name">${esc(c.author)} <span style="font-weight:400;color:var(--muted);font-size:12px">→ ${esc(c.text)}</span></div><button class="mini ban" onclick="adminBanIp('${esc(c.author_ip||'')}')" title="IP'yi engelle">Engelle</button><button class="del" onclick="adminDelSongComment('${c.id}',this)">Sil</button></div>`).join("")
+    : '<div class="no-c">Şarkı yorumu yok.</div>';
+  $("cntSongComments").textContent = (songComments||[]).length || "";
+
+  $("adminComments").innerHTML = (comments||[]).length
+    ? comments.map(c=>`<div class="admin-row"><div class="a-name">${esc(c.author)}</div><div class="a-sub">${esc(c.text)}</div><button class="mini ban" onclick="adminBanIp('${esc(c.author_ip||'')}')" title="IP'yi engelle">Engelle</button><button class="del" onclick="adminDelComment('${c.id}',this)">Sil</button></div>`).join("")
+    : '<div class="no-c">Yorum yok.</div>';
+  $("cntComments").textContent = (comments||[]).length || "";
+}
+
+async function publishAnnouncement(){
+  const msg = $("annMsg").value.trim();
+  if(!msg){ toast("Önce bir duyuru mesajı yaz."); return; }
+  const dur = +$("annDur").value;
+  const { error } = await sb.rpc("admin_set_announcement", { p_message: msg, p_duration_sec: dur || null });
+  if(error){ toast("Duyuru yayınlanamadı (yetki yok)."); return; }
+  toast("Duyuru yayınlandı.");
+  loadAdmin();
+}
+async function clearAnnouncement(){
+  const { error } = await sb.rpc("admin_clear_announcement");
+  if(error){ toast("Kaldırılamadı."); return; }
+  toast("Duyuru kaldırıldı.");
+  loadAdmin();
+}
+async function saveLock(checked){
+  const { error } = await sb.rpc("admin_set_lock", { p_locked: checked });
+  if(error){ toast("Değiştirilemedi."); $("lockToggle").checked = !checked; return; }
+  toast(checked ? "Site salt-okunur moda alındı." : "Site kilidi kaldırıldı.");
+}
+async function adminBulkVote(dir){
+  const amount = +$("bulkAmount").value || 0;
+  if(!amount){ toast("Bir miktar gir."); return; }
+  const { error } = await sb.rpc("admin_bulk_vote", { p_dir: dir, p_amount: amount });
+  if(error){ toast("Uygulanamadı."); return; }
+  toast("Toplu oy uygulandı.");
+  loadAdmin();
+}
+async function adjustVotes(pid, dir){
+  const amount = +$("adj-"+pid).value || 0;
+  if(!amount) return;
+  const params = dir === "up" ? { p_person: pid, p_up_delta: amount, p_down_delta: 0 } : { p_person: pid, p_up_delta: 0, p_down_delta: amount };
+  const { error } = await sb.rpc("admin_adjust_votes", params);
+  if(error){ toast("Uygulanamadı."); return; }
+  loadAdmin();
+}
+async function togglePin(pid, pinned){
+  const { error } = await sb.rpc("admin_set_pinned", { p_person: pid, p_pinned: pinned });
+  if(error){ toast("Uygulanamadı."); return; }
+  loadAdmin();
+}
+async function adjustSongVotes(id, dir){
+  const amount = +$("sadj-"+id).value || 0;
+  if(!amount) return;
+  const params = dir === "up" ? { p_song: id, p_up_delta: amount, p_down_delta: 0 } : { p_song: id, p_up_delta: 0, p_down_delta: amount };
+  const { error } = await sb.rpc("admin_adjust_song_votes", params);
+  if(error){ toast("Uygulanamadı."); return; }
+  loadAdmin();
+}
+async function toggleSongPin(id, pinned){
+  const { error } = await sb.rpc("admin_set_song_pinned", { p_song: id, p_pinned: pinned });
+  if(error){ toast("Uygulanamadı."); return; }
+  loadAdmin();
+}
+async function adminDelSong(id, btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_del_song", { p_id: id });
+  if(error){ toast("Silme yetkin yok."); return; }
+  loadAdmin();
+}
+async function adminDelSongComment(id, btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_del_song_comment", { p_id: id });
+  if(error){ toast("Silme yetkin yok."); return; }
+  loadAdmin();
+}
+async function adminBanIp(ip){
+  if(!ip){ toast("Bu kayıt için IP bulunamadı."); return; }
+  const { error } = await sb.rpc("admin_ban_ip", { p_ip: ip, p_reason: null });
+  if(error){ toast("Engellenemedi."); return; }
+  toast("IP engellendi.");
+  loadAdmin();
+}
+async function adminBanIpManual(){
+  const ip = $("banIpInput").value.trim();
+  if(!ip){ toast("Bir IP yaz."); return; }
+  const { error } = await sb.rpc("admin_ban_ip", { p_ip: ip, p_reason: null });
+  if(error){ toast("Engellenemedi."); return; }
+  $("banIpInput").value = "";
+  toast("IP engellendi.");
+  loadAdmin();
+}
+async function adminUnbanIp(ip){
+  const { error } = await sb.rpc("admin_unban_ip", { p_ip: ip });
+  if(error){ toast("Kaldırılamadı."); return; }
+  loadAdmin();
+}
+async function adminResetVotes(btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_reset_votes");
+  if(error){ toast("Sıfırlanamadı."); return; }
+  toast("Tüm oylar sıfırlandı.");
+  loadAdmin();
+}
+async function adminClearChat(btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_clear_chat");
+  if(error){ toast("Temizlenemedi."); return; }
+  toast("Sohbet temizlendi.");
+  loadAdmin();
+}
+async function saveSettings(){
+  const { error } = await sb.rpc("update_settings", {
+    p_msg_min_sec: +$("s_min").value, p_msg_per_min: +$("s_permin").value,
+    p_msg_max: +$("s_msgmax").value, p_name_max: +$("s_namemax").value,
+    p_comment_max: +$("s_commax").value, p_person_max: +$("s_permax").value
+  });
+  if(error){ toast("Kaydedilemedi (yetki yok)."); return; }
+  toast("Kurallar kaydedildi.");
+}
+function twoStep(btn){
+  if(btn.dataset.c === "1") return true;
+  btn.dataset.orig = btn.dataset.orig || btn.textContent;
+  btn.dataset.c = "1"; btn.textContent = "Emin misin?";
+  setTimeout(()=>{ btn.dataset.c="0"; btn.textContent = btn.dataset.orig; }, 3000);
+  return false;
+}
+async function adminDelPerson(id, btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_del_person", { p_id: id });
+  if(error){ toast("Silme yetkin yok."); return; }
+  loadAdmin();
+}
+async function adminDelComment(id, btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_del_comment", { p_id: id });
+  if(error){ toast("Silme yetkin yok."); return; }
+  loadAdmin();
+}
+async function adminDelMessage(id, btn){
+  if(!twoStep(btn)) return;
+  const { error } = await sb.rpc("admin_del_message", { p_id: id });
+  if(error){ toast("Silme yetkin yok."); return; }
+  loadAdmin();
+}
+
+const clientId = localStorage.getItem("kursu_cid") || (()=>{ const c = Math.random().toString(36).slice(2); localStorage.setItem("kursu_cid", c); return c; })();
+let chatChannel = null;
+
+async function checkOp(){
+  try{ const { data } = await sb.rpc("is_op"); isOp = !!data; }
+  catch(e){ isOp = false; }
+}
+async function delMsg(id){
+  const { error } = await sb.rpc("admin_del_message", { p_id: id });
+  if(error){ toast("Yetki yok."); return; }
+  loadChat();
+}
+
+function setChatOpen(open){
+  $("chat").classList.toggle("open", open);
+  document.body.classList.toggle("chat-open", open);
+  $("chatToggle").style.display = open ? "none" : "flex";
+  if(open) loadChat();
+}
+
+async function loadChat(){
+  try{
+    const { data } = await sb.from("messages").select("id,author,text,created_at").order("created_at",{ascending:false}).limit(60);
+    const msgs = (data||[]).reverse();
+    const box = $("chatMsgs");
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = msgs.length
+      ? msgs.map((m,i)=>{
+          const prev = msgs[i-1];
+          const grouped = prev && prev.author === m.author;
+          const header = grouped ? "" : `<div class="a"><b>${esc(m.author)}</b><time>${ago(m.created_at)}</time>${isOp?`<button class="msg-del" onclick="delMsg(${m.id})" aria-label="Sil">sil</button>`:""}</div>`;
+          return `<div class="msg ${m.author===myName?'me':''}${grouped?' grouped':''}">${header}<div class="b">${esc(m.text)}</div></div>`;
+        }).join("")
+      : '<div class="no-c">Henüz mesaj yok. İlk yazan sen ol.</div>';
+    if(atBottom) box.scrollTop = box.scrollHeight;
+  }catch(e){}
+}
+
+async function sendMessage(){
+  if(!myName){ openReg(); return; }
+  const inp = $("chatInput");
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.disabled = true;
+  const { error } = await sb.rpc("send_message", { p_author: myName, p_text: text });
+  inp.disabled = false; inp.focus();
+  if(error){
+    console.error("send_message hata:", error);
+    const m = error.message || "";
+    if(m.includes("slow")) toast("Çok hızlısın, bir saniye bekle.");
+    else if(m.includes("flood")) toast("Çok fazla mesaj, biraz yavaşla.");
+    else if(m.includes("locked")) toast("Site şu an salt-okunur modda.");
+    else if(m.includes("banned")) toast("Bu cihazdan işlem yapamazsın.");
+    else toast("Mesaj gönderilemedi.");
+    return;
+  }
+  inp.value = "";
+  loadChat();
+}
+
+function initChat(){
+  $("chatToggle").onclick = ()=> setChatOpen(true);
+  $("chatClose").onclick  = ()=> setChatOpen(false);
+  setChatOpen(window.matchMedia("(min-width:900px)").matches);
+  try{
+    chatChannel = sb.channel("kursu-chat", { config:{ presence:{ key: clientId } } });
+    chatChannel
+      .on("postgres_changes", { event:"INSERT", schema:"public", table:"messages" }, loadChat)
+      .on("presence", { event:"sync" }, ()=>{
+        const n = Object.keys(chatChannel.presenceState()).length;
+        $("online").textContent = n + " çevrimiçi";
+      })
+      .subscribe(async (status)=>{
+        if(status === "SUBSCRIBED"){ try{ await chatChannel.track({ at: Date.now() }); }catch(e){} }
+      });
+  }catch(e){ $("online").textContent = ""; }
+  setInterval(loadChat, 10000);
+}
+
+init();
+</script>
+</body>
+</html>
